@@ -63,6 +63,9 @@ object RootTproxy {
             iptables -t mangle -N $CHAIN || exit 13
             iptables -t mangle -A $CHAIN -m mark --mark $HELPER_MARK -j RETURN || exit 14
             iptables -t mangle -A $CHAIN -d 127.0.0.0/8 -j RETURN || exit 15
+            iptables -t mangle -A $CHAIN -d 224.0.0.0/4 -j RETURN
+            iptables -t mangle -A $CHAIN -d 255.255.255.255/32 -j RETURN
+            iptables -t mangle -A $CHAIN -p udp --dport 67 -j RETURN
             iptables -t mangle -A $CHAIN -m owner --uid-owner $uid -j RETURN || exit 16
             iptables -t mangle -A $CHAIN -p tcp -j TPROXY --on-ip 127.0.0.1 --on-port $TPROXY_PORT --tproxy-mark $MARK || exit 17
             iptables -t mangle -A $CHAIN -p udp -j TPROXY --on-ip 127.0.0.1 --on-port $TPROXY_PORT --tproxy-mark $MARK || exit 18
@@ -72,6 +75,9 @@ object RootTproxy {
             sleep 1
             kill -0 "$(cat '$pidFile')" 2>/dev/null || exit 19
             iptables -t mangle -A OUTPUT -j $CHAIN || exit 20
+            if grep -q "ipv6 listen" '$log' 2>/dev/null; then
+              echo "tproxy: IPv6 capture unavailable, IPv4 only"
+            else
             (
               ip -6 rule add fwmark $MARK table $TABLE pref $PREF &&
               ip -6 route replace local ::/0 dev lo table $TABLE &&
@@ -83,6 +89,7 @@ object RootTproxy {
               ip6tables -t mangle -A $CHAIN -p udp -j TPROXY --on-ip ::1 --on-port $TPROXY_PORT --tproxy-mark $MARK &&
               ip6tables -t mangle -A OUTPUT -j $CHAIN
             ) 2>/dev/null || echo "tproxy: IPv6 capture unavailable, IPv4 only"
+            fi
             echo TPROXY_OK
         """.trimIndent()
         val (code, output) = runRoot(script)

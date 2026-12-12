@@ -50,7 +50,7 @@ fun Project.updateSignerPin(): String {
 fun Project.setupCommon() {
     android.apply {
         buildToolsVersion = "35.0.1"
-        compileSdk = 36
+        compileSdk = 37
         defaultConfig {
             minSdk = 24
             targetSdk = 35
