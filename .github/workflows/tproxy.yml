@@ -1,0 +1,51 @@
+name: TPROXY prerelease
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Prerelease tag to publish (replaced if it already exists)
+        type: string
+        default: v2.1.1-tproxy1
+concurrency:
+  group: tproxy-release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  tproxy:
+    name: Build and publish TPROXY prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      # Side-by-side test build: .debug package, debug signing (the fork has no release key).
+      - name: Use .debug package name
+        run: sed -i 's/^PACKAGE_NAME=.*/PACKAGE_NAME=com.nb4a.throne.debug/' nb4a.properties
+      - name: Build
+        uses: ./.github/actions/android-build
+        with:
+          tasks: app:assembleOssDebug
+          channel: preview
+          sign: 'false'
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mapfile -t APKS < <(find app/build/outputs/apk -name '*.apk' | sort)
+          test "${#APKS[@]}" -gt 0
+          printf 'APK: %s\n' "${APKS[@]}"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Root TPROXY mode on top of Throne 2.1.1 (clean upstream base; no SSTP/Amnezia changes).
+
+          - New service mode **TPROXY (root)** in Settings > General > Service mode: captures all of the
+            phone's TCP/UDP traffic through iptables TPROXY + a small root helper into the core, no VPN/TUN.
+          - Needs root (KernelSU/Magisk): approve the su request when starting.
+          - Test build: `.debug` package, debug-signed, installs beside the regular Throne.
+          - Hotspot/LAN forwarding is not captured; only the phone's own traffic.
+          NOTES
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "${APKS[@]}" --target "$GITHUB_SHA" --prerelease \
+            --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

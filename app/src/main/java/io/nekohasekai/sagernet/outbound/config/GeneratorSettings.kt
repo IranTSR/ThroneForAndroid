@@ -42,6 +42,11 @@ data class GeneratorSettings(
     // ---- tun (only in VPN mode)
     /** spmode_vpn (SettingsRepo.h:48) <- DataStore.serviceMode == Key.MODE_VPN. */
     val vpnMode: Boolean = false,
+    /** Android-only root TPROXY mode (DataStore.serviceMode == Key.MODE_TPROXY): a loopback mixed inbound the
+     *  root helper relays transparently captured traffic into; no tun inbound. */
+    val tproxyMode: Boolean = false,
+    /** Loopback port of that inbound; the root helper's SOCKS5 target (bg.RootTproxy.SOCKS_PORT). */
+    val tproxyPort: Int = 1537,
     /** vpn_mtu (SettingsRepo.h:236). */
     val tunMtu: Int = 9000,
     /** vpn_strict_route (SettingsRepo.h:222-231); always true on Android (no setting). */

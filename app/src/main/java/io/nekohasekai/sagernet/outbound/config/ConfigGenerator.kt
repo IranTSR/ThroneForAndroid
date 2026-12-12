@@ -734,6 +734,14 @@ class ConfigGenerator @JvmOverloads constructor(
             inbounds.add(mixed)
         }
         if (settings.vpnMode) inbounds.add(buildTunInbound(state))
+        if (settings.tproxyMode) {
+            // The root helper (bg.RootTproxy) relays TPROXY-captured TCP/UDP into this loopback mixed inbound
+            // over SOCKS5, original destinations intact; the dns hijack rule below then owns port 53.
+            inbounds.add(jsonObjectOf(
+                "tag" to Tags.TPROXY_IN, "type" to "mixed",
+                "listen" to "127.0.0.1", "listen_port" to settings.tproxyPort,
+            ))
+        }
         for (item in JsonInput.parseObject(settings.customInboundJson).array("inbounds")) inbounds.add(item)
         state.coreConfig["inbounds"] = inbounds
     }
@@ -1337,7 +1345,7 @@ class ConfigGenerator @JvmOverloads constructor(
             else -> return null
         }
         return jsonObjectOf(
-            "inbound" to JsonArray.of(Tags.DNS_IN, Tags.MIXED_IN, Tags.TUN_IN),
+            "inbound" to JsonArray.of(Tags.DNS_IN, Tags.MIXED_IN, Tags.TUN_IN, Tags.TPROXY_IN),
             "query_type" to JsonArray.of(dropped),
             "action" to "predefined",
         )
@@ -1459,7 +1467,7 @@ class ConfigGenerator @JvmOverloads constructor(
         append(jsonObjectOf("action" to "sniff"), RouteRuleOriginKind.SNIFF)
         if (settings.resolveDomainStrategy.isNotEmpty()) {
             append(
-                jsonObjectOf("inbound" to JsonArray.of(Tags.MIXED_IN, Tags.TUN_IN), "action" to "resolve", "strategy" to settings.resolveDomainStrategy),
+                jsonObjectOf("inbound" to JsonArray.of(Tags.MIXED_IN, Tags.TUN_IN, Tags.TPROXY_IN), "action" to "resolve", "strategy" to settings.resolveDomainStrategy),
                 RouteRuleOriginKind.RESOLVE,
             )
         }

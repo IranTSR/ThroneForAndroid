@@ -76,6 +76,7 @@ object SettingsMapper {
             mixedPassword = DataStore.inboundPass,
             customInboundJson = DataStore.customInbound,
             vpnMode = DataStore.serviceMode == Key.MODE_VPN,
+            tproxyMode = DataStore.serviceMode == Key.MODE_TPROXY,
             tunMtu = DataStore.vpnMtu,
             // strict_route is fixed on Android (decision D7).
             tunStrictRoute = true,
