@@ -70,6 +70,7 @@ object RootTproxy {
             iptables -t mangle -A $CHAIN -p tcp -j TPROXY --on-ip 127.0.0.1 --on-port $TPROXY_PORT --tproxy-mark $MARK || exit 17
             iptables -t mangle -A $CHAIN -p udp -j TPROXY --on-ip 127.0.0.1 --on-port $TPROXY_PORT --tproxy-mark $MARK || exit 18
             chmod 755 '${helper.absolutePath}' 2>/dev/null
+            : > '$log'
             nohup '${helper.absolutePath}' -listen 127.0.0.1:$TPROXY_PORT -listen6 '[::1]:$TPROXY_PORT' -socks 127.0.0.1:$SOCKS_PORT >>'$log' 2>&1 &
             echo ${'$'}! > '$pidFile'
             sleep 1
