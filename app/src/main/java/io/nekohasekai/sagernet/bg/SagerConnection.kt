@@ -14,6 +14,7 @@ import io.nekohasekai.sagernet.aidl.SpeedDisplayData
 import io.nekohasekai.sagernet.aidl.TrafficDataBatch
 import io.nekohasekai.sagernet.bg.autoselector.AutoSelectorClient
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 
@@ -189,7 +190,17 @@ class SagerConnection(
         check(this.callback == null)
         this.callback = callback
         val intent = Intent(context, serviceClass).setAction(Action.SERVICE)
-        context.bindService(intent, this, Context.BIND_AUTO_CREATE)
+        if (!context.bindService(intent, this, Context.BIND_AUTO_CREATE)) {
+            // HyperOS/MIUI returns false here when Autostart is off for the app (a reinstall
+            // resets it) and the :bg process may not be created. Surface it instead of leaving
+            // the connect button silently dead.
+            connectionActive = false
+            val msg = "cannot bind background service: the system refused to start it. " +
+                "On HyperOS/MIUI enable Autostart for this app and set its battery usage to " +
+                "unrestricted, then retry."
+            Logs.w(msg)
+            callback?.stateChanged(BaseService.State.Stopped, null, msg)
+        }
     }
 
     fun disconnect(context: Context) {

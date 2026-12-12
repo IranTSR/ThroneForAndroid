@@ -36,7 +36,13 @@ object CoreServiceClient {
         )
         if (!bound) {
             runCatching { app.unbindService(connection) }
-            error("cannot bind core service")
+            // HyperOS/MIUI refuses to create the :bg process (bindService returns false) when the
+            // app's Autostart permission is off, which a reinstall resets. Name the fix, not just the failure.
+            error(
+                "cannot bind core service: the system refused to start the background process. " +
+                    "On HyperOS/MIUI enable Autostart for this app and set its battery usage to " +
+                    "unrestricted, then retry."
+            )
         }
         try {
             return block(connection.service.await())

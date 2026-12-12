@@ -9,7 +9,7 @@ on:
       tag:
         description: Prerelease tag to publish (replaced if it already exists)
         type: string
-        default: v2.1.1-tproxy2
+        default: v2.1.1-tproxy3
 concurrency:
   group: tproxy-release
   cancel-in-progress: false
@@ -25,6 +25,23 @@ jobs:
       # Side-by-side test build: .debug package, debug signing (the fork has no release key).
       - name: Use .debug package name
         run: sed -i 's/^PACKAGE_NAME=.*/PACKAGE_NAME=com.nb4a.throne.debug/' nb4a.properties
+      # Stable debug signing: without this every CI run generates a fresh debug keystore,
+      # so each build has a new signature, cannot update in place, and the forced reinstall
+      # resets HyperOS Autostart/root grants (bindService then fails for the :bg process).
+      - name: Install stable debug keystore
+        env:
+          DEBUG_KEYSTORE_PKCS12_B64: ${{ secrets.DEBUG_KEYSTORE_PKCS12_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$DEBUG_KEYSTORE_PKCS12_B64"
+          printf '%s' "$DEBUG_KEYSTORE_PKCS12_B64" | base64 --decode > "$RUNNER_TEMP/debug.p12"
+          mkdir -p "$HOME/.android"
+          keytool -importkeystore -noprompt \
+            -srckeystore "$RUNNER_TEMP/debug.p12" -srcstoretype PKCS12 -srcstorepass android \
+            -destkeystore "$HOME/.android/debug.keystore" -deststoretype JKS -deststorepass android \
+            -alias androiddebugkey
+          rm -f "$RUNNER_TEMP/debug.p12"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -i sha256
       - name: Install Android SDK 37
         run: echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" || true
       - name: Build
@@ -37,7 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag || 'v2.1.1-tproxy2' }}
+          TAG: ${{ inputs.tag || 'v2.1.1-tproxy3' }}
         run: |
           set -euo pipefail
           mapfile -t APKS < <(find app/build/outputs/apk -name '*.apk' | sort)
@@ -53,6 +70,10 @@ jobs:
           - Hotspot/LAN forwarding is not captured; only the phone's own traffic.
           - tproxy2: fix start failure (EINVAL) — the TPROXY target is only valid in PREROUTING,
             so OUTPUT now marks traffic and PREROUTING diverts it. Setup errors name the failing command.
+          - tproxy3: stable debug signing key for all future builds (updates install in place and
+            keep data/permissions) and a clear error when the system refuses to bind the background
+            service. One last uninstall of tproxy2 is needed before installing this build; afterwards
+            enable Autostart + unrestricted battery for the app on HyperOS/MIUI and re-grant root.
           NOTES
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" "${APKS[@]}" --target "$GITHUB_SHA" --prerelease \
