@@ -8,7 +8,6 @@ import org.gradle.kotlin.dsl.getByName
 import org.gradle.kotlin.dsl.getByType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
-import java.io.File
 import java.util.Base64
 import java.util.Properties
 
@@ -107,12 +106,13 @@ fun Project.setupCommon() {
             }
         }
     }
-    // Stable debug signing for CI test builds: DEBUG_KEYSTORE_FILE points at a PKCS12 keystore
-    // (alias androiddebugkey, password android) so every build shares one signature and updates
-    // install in place instead of forcing a reinstall that resets OEM permissions.
-    System.getenv("DEBUG_KEYSTORE_FILE")?.takeIf { it.isNotEmpty() }?.let { path ->
+    // Stable debug signing for CI test builds: -PdebugKeystoreFile / DEBUG_KEYSTORE_FILE points at
+    // a PKCS12 keystore (alias androiddebugkey, password android) so every build shares one
+    // signature and updates install in place instead of forcing a reinstall that resets OEM
+    // permissions. A Gradle property, not just env: the daemon may not see step env vars.
+    buildOption("debugKeystoreFile", "DEBUG_KEYSTORE_FILE")?.let { path ->
         val debugSigning = android.signingConfigs.getByName("debug").apply {
-            storeFile = File(path)
+            storeFile = rootProject.file(path)
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"

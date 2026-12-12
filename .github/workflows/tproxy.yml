@@ -34,17 +34,24 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$DEBUG_KEYSTORE_PKCS12_B64"
-          printf '%s' "$DEBUG_KEYSTORE_PKCS12_B64" | base64 --decode > "$RUNNER_TEMP/debug.p12"
-          keytool -list -v -keystore "$RUNNER_TEMP/debug.p12" -storetype PKCS12 -storepass android -alias androiddebugkey | grep -i sha256
-          echo "DEBUG_KEYSTORE_FILE=$RUNNER_TEMP/debug.p12" >> "$GITHUB_ENV"
+          printf '%s' "$DEBUG_KEYSTORE_PKCS12_B64" | base64 --decode > "$GITHUB_WORKSPACE/debug.p12"
+          keytool -list -v -keystore "$GITHUB_WORKSPACE/debug.p12" -storetype PKCS12 -storepass android -alias androiddebugkey | grep -i sha256
       - name: Install Android SDK 37
         run: echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" || true
       - name: Build
         uses: ./.github/actions/android-build
         with:
-          tasks: app:assembleOssDebug
+          tasks: app:assembleOssDebug -PdebugKeystoreFile=debug.p12
           channel: preview
           sign: 'false'
+      - name: Verify stable debug signature
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk -name '*arm64-v8a*debug.apk' | head -1)
+          test -n "$APK"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -i "SHA-256 digest"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -qi "23086f22bd2f0ba9b229ff8f6ecfb831d4c1647e60591611ee7ede25730a8312"
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
