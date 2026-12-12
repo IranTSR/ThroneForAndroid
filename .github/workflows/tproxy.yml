@@ -9,7 +9,7 @@ on:
       tag:
         description: Prerelease tag to publish (replaced if it already exists)
         type: string
-        default: v2.1.1-tproxy1
+        default: v2.1.1-tproxy2
 concurrency:
   group: tproxy-release
   cancel-in-progress: false
@@ -37,7 +37,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag || 'v2.1.1-tproxy1' }}
+          TAG: ${{ inputs.tag || 'v2.1.1-tproxy2' }}
         run: |
           set -euo pipefail
           mapfile -t APKS < <(find app/build/outputs/apk -name '*.apk' | sort)
@@ -51,6 +51,8 @@ jobs:
           - Needs root (KernelSU/Magisk): approve the su request when starting.
           - Test build: `.debug` package, debug-signed, installs beside the regular Throne.
           - Hotspot/LAN forwarding is not captured; only the phone's own traffic.
+          - tproxy2: fix start failure (EINVAL) — the TPROXY target is only valid in PREROUTING,
+            so OUTPUT now marks traffic and PREROUTING diverts it. Setup errors name the failing command.
           NOTES
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" "${APKS[@]}" --target "$GITHUB_SHA" --prerelease \
