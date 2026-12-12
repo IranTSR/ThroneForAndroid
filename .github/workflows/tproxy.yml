@@ -1,5 +1,9 @@
 name: TPROXY prerelease
 on:
+  # workflow_dispatch only sees workflows on the default branch, so pushes to the
+  # feature branch build and publish the prerelease directly.
+  push:
+    branches: [feature/tproxy-root]
   workflow_dispatch:
     inputs:
       tag:
@@ -31,7 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag || 'v2.1.1-tproxy1' }}
         run: |
           set -euo pipefail
           mapfile -t APKS < <(find app/build/outputs/apk -name '*.apk' | sort)
